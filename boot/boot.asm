@@ -27,9 +27,6 @@ section .bss
 resb 8192                     ; 8KB for stack
 stack_space:
 
-; !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-; !!! CRITICAL FIX: Switch back to Code Section !!!
-; !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 section .text   
 
 ; --- KEYBOARD INTERRUPT HANDLER STUB ---
@@ -48,3 +45,18 @@ keyboard_handler_asm:
     
     ; Return from interrupt (IRET)
     iret
+
+global timer_handler_asm
+extern timer_callback
+
+timer_handler_asm:
+    pusha            ; Save all registers (EAX, ECX, EDX, EBX, ESP, EBP, ESI, EDI)
+    
+    call timer_callback
+    
+    ; Send End-of-Interrupt (EOI) to the PIC
+    mov al, 0x20
+    out 0x20, al
+    
+    popa             ; Restore all registers
+    iret             ; Return from interrupt

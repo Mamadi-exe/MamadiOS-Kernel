@@ -1,6 +1,7 @@
 // kernel/rtc.c
 #include "rtc.h"
 #include "kernel.h"
+#include "utils.h"  // For kprint_dec
 #include <stdint.h>
 
 // RTC I/O Ports
@@ -50,7 +51,7 @@ rtc_datetime_t rtc_read_datetime() {
 }
 
 // Global helper from mem.c for printing numbers (we'll define it here for now)
-void kprint_dec(uint32_t n); // Declaration
+// void kprint_dec(uint32_t n); // Declaration
 
 void rtc_print_datetime() {
     rtc_datetime_t dt = rtc_read_datetime();

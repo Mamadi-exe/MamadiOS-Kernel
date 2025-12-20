@@ -5,6 +5,11 @@
 #include "shell.h" // NEW: Include shell header
 
 #define KBD_DATA_PORT 0x60
+volatile char last_char = 0;
+extern void editor_handle_input(char c);
+extern int os_mode;
+int shift_pressed = 0;
+
 
 // --- Helper: Convert Scancode to Hex String for Debugging ---
 void print_hex(uint8_t n) {
@@ -23,6 +28,12 @@ static unsigned char kbd_us[128] = {
     0, 'a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', ';', '\'', '`',   0, '\\',
     'z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', '/',   0, 0, 0, ' ', 0
 };
+static unsigned char kbd_us_shifted[128] = {
+    0,  27, '!', '@', '#', '$', '%', '^', '&', '*', '(', ')', '_', '+', '\b',
+    '\t', 'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', '{', '}', '\n', 
+    0, 'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', ':', '"', '~',   0, '|',
+    'Z', 'X', 'C', 'V', 'B', 'N', 'M', '<', '>', '?',  0, 0, 0, ' ', 0
+};
 
 uint8_t get_key_char(uint8_t scancode) {
     if (scancode < 58) { // Only map basic keys for now
@@ -34,25 +45,41 @@ uint8_t get_key_char(uint8_t scancode) {
 void keyboard_handler_c() {
     uint8_t scancode = inb(KBD_DATA_PORT);
 
-    // If the top bit is set (e.g. 0x80), it means the key was RELEASED.
-    // We only care about PRESSES (top bit is 0).
+    // Check for Shift PRESS (0x2A or 0x36)
+    if (scancode == 0x2A || scancode == 0x36) {
+        shift_pressed = 1;
+    } 
+    // Check for Shift RELEASE (Press code + 0x80)
+    else if (scancode == 0xAA || scancode == 0xB6) {
+        shift_pressed = 0;
+    }
     if (!(scancode & 0x80)) {
         
         uint8_t key_char = get_key_char(scancode);
+        if (shift_pressed) {
+            key_char = kbd_us_shifted[scancode];
+        } else {
+            key_char = kbd_us[scancode];
+        }
         
         if (key_char != 0) {
-            // It's a known character, print it!
-            // char s[2] = {key_char, '\0'};
-            // kprint(s, 0x0F); // White text
-            shell_handle_input(key_char);
-        } else {
-            // UNKNOWN KEY: Print the raw scancode in RED so we can see it works
-            kprint("[", 0x07);
-            print_hex(scancode);
-            kprint("]", 0x07);
+            if (os_mode == 1) {
+                // If in Editor Mode, send to Editor
+                editor_handle_input(key_char);
+            } else {
+                // If in Shell Mode, send to Shell
+                shell_handle_input(key_char);
+            }
         }
+        //  else {
+        //     // UNKNOWN KEY: Print the raw scancode in RED so we can see it works
+        //     kprint("[", 0x07);
+        //     print_hex(scancode);
+        //     kprint("]", 0x07);
+        // }
     }
 
     // Acknowledge the interrupt so the keyboard can send the next key
     pic_send_eoi(1);
 }
+

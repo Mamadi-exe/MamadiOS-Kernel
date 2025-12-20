@@ -6,6 +6,8 @@
 // --- External Functions (Defined in Assembly) ---
 extern void keyboard_handler_asm(void);
 
+extern void timer_handler_asm(void);
+
 // --- PIC Ports ---
 #define PIC1_COMMAND    0x20
 #define PIC1_DATA       0x21
@@ -54,15 +56,19 @@ void idt_install() {
     idt_ptr.limit = (sizeof(struct idt_entry) * 256) - 1;
     idt_ptr.base = (uint32_t)&idt;
 
-    // Zero out the IDT for safety
+    // 1. Initialize all gates to a default state
     for (int i = 0; i < 256; i++) {
-        idt_set_gate(i, 0, 0x08, 0x8E); // Default empty gate
+        idt_set_gate(i, 0, 0x08, 0x8E); 
     }
 
-    // Set the keyboard handler to interrupt 0x21 (IRQ 1 + offset 0x20)
-    idt_set_gate(0x21, (uint32_t)keyboard_handler_asm, 0x08, 0x8E);
+    // 2. Set specific handlers (MOVE YOUR ERROR-CAUSING LINE HERE)
+    // IRQ 0 is the Timer (maps to IDT 32)
+    idt_set_gate(32, (uint32_t)timer_handler_asm, 0x08, 0x8E);
 
-    // Load the IDT
+    // IRQ 1 is the Keyboard (maps to IDT 33)
+    idt_set_gate(33, (uint32_t)keyboard_handler_asm, 0x08, 0x8E);
+
+    // 3. Load the IDT
     __asm__ volatile ("lidt (%0)" : : "r" (&idt_ptr));
 }
 
@@ -119,14 +125,13 @@ void irq_clear_mask(uint8_t irqline) {
 
 
 void init_interrupts() {
-    pic_remap(0x20, 0x28); // Remap IRQs to start at 0x20 (32)
+    pic_remap(0x20, 0x28); 
     idt_install();
     
-    // Enable Keyboard Interrupt (IRQ 1)
-    irq_clear_mask(1); 
+    irq_clear_mask(0); // Enable Timer Interrupt (IRQ 0)
+    irq_clear_mask(1); // Enable Keyboard Interrupt (IRQ 1)
     
-    // Enable interrupts on CPU
-    __asm__ volatile ("sti");
+    __asm__ volatile ("sti"); // Enable interrupts
 }
 
 // Mandatory interrupt acknowledge function
